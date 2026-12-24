@@ -6,7 +6,7 @@ Bir Android uygulamasının **yaptığı** ile KVKK aydınlatma metninin **söyl
 
 ![KVKK Mercek penceresi: örnek uygulamada 7 bulgu](docs/pencere.png)
 
-**Durum:** Geliştiriliyor. Örnek uygulama ve gerçek aydınlatma metinleriyle denendi; yayımlanmış uygulamalarla uçtan uca deneme sürüyor.
+**Durum:** Geliştiriliyor. 12 gerçek uygulamada denendi, sonuçlar [aşağıda](#doğrulama).
 
 ## Kullanım
 
@@ -38,17 +38,27 @@ py -m mercek ornek/ornek.apk ornek/aydinlatma.txt --html rapor.html
 1. `axml.py` ikili `AndroidManifest.xml` dosyasını çözer.
 2. `apk.py` izinleri ve DEX dosyalarındaki sınıf adlarını çıkarır. APK, XAPK, APKS ve APKM okur.
 3. `metin.py` Türkçe metinde beyanı, inkârı ve koşullu ifadeyi ayırır ("işlemekteyiz" / "işlememekteyiz" / "rızanız olmadan işlemeyiz").
-4. `analiz.py` ikisini karşılaştırır, izinle ilgili Android sınıflarının kodda geçip geçmediğine bakar, `rapor.py` sonucu yazar.
+4. `kod.py` DEX bayt kodunu okuyup hassas Android sınıflarını kimin kullandığını bulur: uygulamanın kendisi mi, bir kütüphane mi?
+5. `analiz.py` hepsini karşılaştırır, `rapor.py` sonucu yazar.
 
 Veri türleri ve SDK listesi `kurallar.py` içindedir.
 
 ## Sınırlar
 
 - Hukuki görüş değildir. İzin istenmesi, verinin işlendiğini tek başına kanıtlamaz.
-- "Kodda iz var" ifadesi sınıfın kodda geçtiğini söyler, çalıştığını değil. Kütüphaneler de bu izi bırakabilir.
+- "Kodda kullanan" bilgisi kodun var olduğunu gösterir, çalıştığını değil. Yansıma (reflection) ve yerel (C/C++) kod görülmez.
 - Metin analizi kurala dayalıdır; alışılmadık cümle yapılarını yanlış yorumlayabilir.
 - Adı karıştırılmış (obfuscated) SDK'ları göremez.
 - Ağ trafiğini incelemez. AAB desteklenmez.
+
+## Doğrulama
+
+Android emülatöründe ön yüklü gelen 12 gerçek uygulama (8–204 MB) kullanıldı:
+
+- **İzinler:** 12 uygulamanın hepsinde Android SDK'nın `aapt2` aracıyla aynı sonuç.
+- **Kodu kullanan sınıflar:** 3 uygulamada `dexdump` ile karşılaştırıldı, 402 eşleşmenin 402'si aynı.
+- **Süre:** Uygulama başına 0,1–5,2 saniye.
+- **Metin karşılaştırması:** İlk denemede izin ve SDK uyarılarının 13'ünden 9'u yanlış alarmdı. Nedenleri düzeltildi ve teste eklendi, 4 uyarı kaldı. Aynı uygulamalar kuralları düzeltmek için de kullanıldığından bu bağımsız bir doğruluk ölçümü değildir.
 
 ## Test
 

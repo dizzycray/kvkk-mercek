@@ -1,4 +1,5 @@
 """APK bulgularını aydınlatma metniyle karşılaştırır."""
+from collections import Counter
 from dataclasses import dataclass
 from enum import IntEnum
 
@@ -40,14 +41,33 @@ def _sinif_var(uygulama, on_ek):
     return any(c == on_ek or c.startswith((on_ek + "/", on_ek + "$")) for c in uygulama.siniflar)
 
 
+def _sahip(uygulama, sinif):
+    """Sınıfı uygulamanın kendi kodu, bilinen SDK veya kütüphane olarak adlandırır."""
+    for sdk in SDKLER:
+        if sinif.startswith(sdk.on_ek + "/"):
+            return sdk.ad
+    parcalar = sinif.split("/")[:-1]
+    if parcalar[:2] == uygulama.paket.split(".")[:2]:
+        return "uygulamanın kendi kodu"
+    if len(parcalar) < 2 or any(len(p) < 3 for p in parcalar[1:3]):
+        return "adı karıştırılmış kod"
+    return ".".join(parcalar[:3])
+
+
 def _kod_izi(uygulama, tur):
-    """İznin koruduğu veriye erişen sınıflar kodda geçiyor mu?"""
+    """İznin koruduğu veriye erişen sınıfları kim kullanıyor?"""
     siniflar = API_SINIFLARI.get(tur.ad)
     if not siniflar:
         return ""
-    bulunan = [s.rsplit("/", 1)[-1] for s in siniflar if _sinif_var(uygulama, s)]
-    if bulunan:
-        return f" Kodda iz var: {', '.join(bulunan)}."
+    kullananlar = set().union(*(uygulama.kullananlar.get(s, ()) for s in siniflar))
+    if kullananlar:
+        sahipler = Counter(_sahip(uygulama, k) for k in kullananlar)
+        ilkler = [ad for ad, _ in sorted(
+            sahipler.items(), key=lambda x: (x[0] != "uygulamanın kendi kodu", -x[1], x[0]))]
+        fazla = f" ve {len(ilkler) - 3} kaynak daha" if len(ilkler) > 3 else ""
+        return f" Kodda kullanan: {', '.join(ilkler[:3])}{fazla}."
+    if any(_sinif_var(uygulama, s) for s in siniflar):
+        return " İlgili sınıfın adı geçiyor ama kullanan kod bulunamadı."
     return " Kodda ilgili sınıflara rastlanmadı; izin kullanılmıyor olabilir."
 
 

@@ -5,7 +5,7 @@ import unittest
 import zipfile
 from pathlib import Path
 
-from mercek import apk, axml, rapor
+from mercek import apk, axml, kod, rapor
 from mercek.__main__ import main
 from mercek.analiz import Onem, karsilastir
 from mercek.kurallar import VERI_TURLERI
@@ -49,6 +49,8 @@ class MetinTesti(unittest.TestCase):
         self.dogrula("Şirket veri sorumlusu konumundadır.", "Konum", Beyan.YOK)
         self.dogrula("Kampanyalar SMS ile gönderilir.", "SMS içeriği", Beyan.YOK)
         self.dogrula("Mağazada güvenlik kamerası vardır.", "Kamera", Beyan.YOK)
+        self.dogrula("YouTube arama geçmişinizi silebilirsiniz.", "Arama kaydı", Beyan.YOK)
+        self.dogrula("Çağrı geçmişinizi okuruz.", "Arama kaydı", Beyan.VAR)
         self.dogrula("Takvim yılı sonunda silinir.", "Takvim", Beyan.YOK)
 
     def test_liste_basligindaki_inkar(self):
@@ -94,8 +96,18 @@ class ApkTesti(unittest.TestCase):
 
     def test_kod_izi(self):
         kanit = {b.kod: b.kanit for b in karsilastir(self.uygulama, self.metin)}
-        self.assertIn("Kodda iz var: ContactsContract", kanit["CELISKI"])
+        self.assertIn("Kodda kullanan: uygulamanın kendi kodu", kanit["CELISKI"])
         self.assertIn("rastlanmadı", kanit["BEYANSIZ"])
+
+    def test_arayuz_kutuphanesi_sdk_sayilmaz(self):
+        uygulama = apk.Uygulama("a.b", siniflar={
+            "com/facebook/litho/LithoView", "com/google/android/gms/ads/identifier/AdvertisingIdClient"})
+        self.assertNotIn("SDK", [b.kod for b in karsilastir(uygulama, "")])
+
+    def test_kullanan_sinif(self):
+        self.assertEqual(self.uygulama.kullananlar,
+                         {"android/provider/ContactsContract": {"com/ornek/kampusyemek/Rehber"}})
+        self.assertEqual(len(kod.UZUNLUK), 256)
 
     def test_parcali_paket(self):
         with tempfile.TemporaryDirectory() as g:
@@ -129,8 +141,8 @@ class ApkTesti(unittest.TestCase):
             with contextlib.suppress(axml.AxmlHatasi):
                 axml.coz(manifest[:n])
         for n in range(0, len(dex), 7):
-            with contextlib.suppress(apk.ApkHatasi):
-                apk.dex_siniflari(dex[:n])
+            with contextlib.suppress(kod.DexHatasi):
+                kod.Dex(dex[:n]).kullananlar(apk.ARANANLAR)
         with tempfile.TemporaryDirectory() as g:
             yol = Path(g) / "bos.apk"
             with zipfile.ZipFile(yol, "w") as z:

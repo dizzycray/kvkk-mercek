@@ -1,17 +1,19 @@
 """APK'dan paket adını, izinleri ve sınıf adlarını çıkarır. Uygulamayı çalıştırmaz."""
 import io
 import re
-import struct
 import zipfile
 import zlib
 from dataclasses import dataclass, field
 
 from . import axml
+from .kod import Dex, DexHatasi
+from .kurallar import API_SINIFLARI
 
 # Kötü niyetli bir APK açılınca belleği doldurmasın (zip bombası).
 EN_BUYUK_DOSYA = 64 * 1024 * 1024
 EN_BUYUK_PARCA = 512 * 1024 * 1024
 EN_COK_PARCA = 100
+ARANANLAR = [s for siniflar in API_SINIFLARI.values() for s in siniflar]
 DEX_ADI = re.compile(r"classes\d*\.dex")
 
 
@@ -24,6 +26,11 @@ class Uygulama:
     paket: str
     izinler: set = field(default_factory=set)
     siniflar: set = field(default_factory=set)  # com/ornek/Sinif biçiminde
+    kullananlar: dict = field(default_factory=dict)  # hassas sınıf -> onu kullanan sınıflar
+
+    def ekle(self, kullananlar):
+        for hedef, siniflar in kullananlar.items():
+            self.kullananlar.setdefault(hedef, set()).update(siniflar)
 
 
 def oku(yol) -> Uygulama:
@@ -36,7 +43,8 @@ def oku(yol) -> Uygulama:
             return _parcali(arsiv, parcalar)
     except KeyError as hata:
         raise ApkHatasi("AndroidManifest.xml yok; bu bir APK değil") from hata
-    except (zipfile.BadZipFile, zlib.error, RuntimeError, UnicodeDecodeError, axml.AxmlHatasi) as hata:
+    except (zipfile.BadZipFile, zlib.error, RuntimeError, UnicodeDecodeError,
+            axml.AxmlHatasi, DexHatasi) as hata:
         raise ApkHatasi(f"APK okunamadı: {hata}") from hata
 
 
@@ -44,7 +52,9 @@ def _tek_apk(arsiv):
     uygulama = _manifest(axml.coz(_dosya(arsiv, "AndroidManifest.xml")))
     for ad in arsiv.namelist():
         if DEX_ADI.fullmatch(ad):
-            uygulama.siniflar |= dex_siniflari(_dosya(arsiv, ad))
+            dex = Dex(_dosya(arsiv, ad))
+            uygulama.siniflar |= dex.siniflar()
+            uygulama.ekle(dex.kullananlar(ARANANLAR))
     return uygulama
 
 
@@ -62,6 +72,7 @@ def _parcali(arsiv, adlar):
             raise ApkHatasi("Pakette birden fazla farklı uygulama var")
         toplam.izinler |= parca.izinler
         toplam.siniflar |= parca.siniflar
+        toplam.ekle(parca.kullananlar)
     return toplam
 
 
@@ -84,24 +95,3 @@ def _manifest(etiketler):
         elif etiket.ad in ("activity", "service", "receiver", "provider"):
             uygulama.siniflar.add(str(ad).replace(".", "/"))
     return uygulama
-
-
-def dex_siniflari(veri: bytes) -> set:
-    """DEX tür tablosundaki sınıf adlarını döndürür."""
-    if not veri.startswith(b"dex\n"):
-        raise ApkHatasi("DEX imzası bulunamadı")
-    try:
-        metin_adet, metin_ofs, tur_adet, tur_ofs = struct.unpack_from("<4I", veri, 0x38)
-        metin_ofsetleri = struct.unpack_from(f"<{metin_adet}I", veri, metin_ofs)
-        siniflar = set()
-        for sira in struct.unpack_from(f"<{tur_adet}I", veri, tur_ofs):
-            k = metin_ofsetleri[sira]
-            while veri[k] & 0x80:  # ULEB128 uzunluğunu atla
-                k += 1
-            k += 1
-            ad = veri[k:veri.index(b"\0", k)].decode("utf-8", "replace")
-            if ad.startswith("L"):
-                siniflar.add(ad[1:-1])
-        return siniflar
-    except (struct.error, IndexError, ValueError) as hata:
-        raise ApkHatasi(f"Bozuk DEX: {hata}") from hata

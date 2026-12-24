@@ -42,13 +42,13 @@ VERI_TURLERI = (
              r"\bkonum\b|\bkonumunuz\w*|\bkonuma eriş|\bgps\b|\blokasyon"),
     VeriTuru("Rehber", ("READ_CONTACTS", "GET_ACCOUNTS"),
              r"\brehberiniz\w*|\btelefon rehber\w*|\brehber(?:e|deki)?\b(?= (?:kişi|bilgi|veri|eriş))"
-             r"|\bkişi listeniz\w*|\bkişi listesi"),
+             r"|\bkişi listeniz\w*|\bkişi listesi|(?<!üçüncü )\bkişileriniz\w*"),
     VeriTuru("Kamera", ("CAMERA",), r"(?<!güvenlik )\bkamera\w*"),
     VeriTuru("Mikrofon", ("RECORD_AUDIO",), r"\bmikrofon\w*|\bses kay[ıd]\w*"),
     VeriTuru("SMS içeriği", ("READ_SMS", "RECEIVE_SMS"),
              r"\bsmsleriniz\w*|\bsms (?:içeri|oku|mesajlarınız|kutu|eriş)\w*|\bkısa mesajlarınız\w*"),
     VeriTuru("Arama kaydı", ("READ_CALL_LOG", "PROCESS_OUTGOING_CALLS"),
-             r"\b(?:arama|çağrı) (?:kay[ıd]|geçmiş)\w*"),
+             r"\b(?:arama|çağrı) kay[ıd]\w*|\b(?:çağrı|telefon arama) geçmiş\w*|\barayan tarafın numara"),
     VeriTuru("Takvim", ("READ_CALENDAR",), r"\btakvim(?! (?:yılı|günü))\w*"),
     VeriTuru("Fotoğraf ve medya", ("READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO",
                                     "READ_EXTERNAL_STORAGE", "MANAGE_EXTERNAL_STORAGE"),
@@ -58,14 +58,16 @@ VERI_TURLERI = (
              ozel_nitelikli=True),
     VeriTuru("Cihaz ve reklam kimliği", ("AD_ID", "READ_PHONE_STATE", "READ_PHONE_NUMBERS"),
              r"\breklam (?:kimli|tanımlayıcı)\w*|\bcihaz (?:kimli|bilgi|tanımlayıcı)\w*|\bimei\b"),
-    VeriTuru("Yüklü uygulamalar", ("QUERY_ALL_PACKAGES",), r"\b(?:yüklü|kurulu) uygulama\w*"),
+    VeriTuru("Yüklü uygulamalar", ("QUERY_ALL_PACKAGES",), r"\b(?:yüklü|kurulu|yüklediğiniz) uygulama\w*"),
 )
 
+# Ön ek SDK'nın kendisine özgü olmalı: com/facebook altında takip yapmayan arayüz
+# kütüphaneleri (Litho, Yoga, Shimmer) de var.
 SDKLER = (
     Sdk("Google Firebase Analytics", "com/google/firebase/analytics", r"\bfirebase|\bgoogle analytics"),
     Sdk("Firebase Crashlytics", "com/google/firebase/crashlytics", r"\bfirebase|\bcrashlytics"),
-    Sdk("Google AdMob", "com/google/android/gms/ads", r"\badmob|\bgoogle ads"),
-    Sdk("Meta (Facebook) SDK", "com/facebook", r"\bfacebook|\bmeta platforms"),
+    Sdk("Google AdMob", "com/google/android/gms/ads/MobileAds", r"\badmob|\bgoogle ads"),
+    Sdk("Meta (Facebook) SDK", "com/facebook/FacebookSdk", r"\bfacebook|\bmeta platforms"),
     Sdk("AppsFlyer", "com/appsflyer", r"\bappsflyer"),
     Sdk("Adjust", "com/adjust/sdk", r"\badjust\b"),
     Sdk("OneSignal", "com/onesignal", r"\bonesignal"),
