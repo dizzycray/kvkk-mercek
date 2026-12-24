@@ -1,0 +1,143 @@
+import contextlib
+import io
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+from mercek import apk, axml, rapor
+from mercek.__main__ import main
+from mercek.analiz import Onem, karsilastir
+from mercek.kurallar import VERI_TURLERI
+from mercek.metin import Beyan, beyan_bul, html_metni
+
+ORNEK = Path(__file__).parent.parent / "ornek"
+KALIP = {t.ad: t.kalip for t in VERI_TURLERI}
+
+
+class MetinTesti(unittest.TestCase):
+    def dogrula(self, cumle, tur, beklenen):
+        with self.subTest(cumle=cumle):
+            self.assertIs(beyan_bul(cumle, KALIP[tur])[0], beklenen)
+
+    def test_olumlu(self):
+        for c in ("Konum verinizi işlemekteyiz.", "KONUMUNUZU topluyoruz.",
+                  "Konum bilginiz toplanmaktadır.", "Konumunuz işlenir.",
+                  "Konum verisinin işlenmesi rızanıza bağlıdır."):
+            self.dogrula(c, "Konum", Beyan.VAR)
+
+    def test_inkar(self):
+        for c in ("Konum verinizi işlememekteyiz.", "Konumunuzu toplamıyoruz.",
+                  "Konum bilginiz toplanmaz.", "Konumunuza erişmeyiz.",
+                  "Konum bilginiz toplanmamaktadır.", "Konum verisi talep edilmez.",
+                  "Konum verinizi\nkesinlikle toplamıyoruz."):
+            self.dogrula(c, "Konum", Beyan.INKAR)
+
+    def test_kosullu_olumsuz_inkar_degil(self):
+        for c in ("Rızanız olmadan konumunuzu toplamayız.",
+                  "Konumunuzu reklam amacıyla kullanmayız.",
+                  "Konum verinizi üçüncü kişilerle paylaşmayız."):
+            self.dogrula(c, "Konum", Beyan.VAR)
+
+    def test_yan_cumleler_karismaz(self):
+        for c in ("Konumunuzu toplarız ancak rehberinize erişmeyiz.",
+                  "Konumunuzu alıyoruz, rehberinize erişmiyoruz."):
+            self.dogrula(c, "Konum", Beyan.VAR)
+            self.dogrula(c, "Rehber", Beyan.INKAR)
+
+    def test_benzer_kelimeler(self):
+        self.dogrula("Şirket veri sorumlusu konumundadır.", "Konum", Beyan.YOK)
+        self.dogrula("Kampanyalar SMS ile gönderilir.", "SMS içeriği", Beyan.YOK)
+        self.dogrula("Mağazada güvenlik kamerası vardır.", "Kamera", Beyan.YOK)
+        self.dogrula("Takvim yılı sonunda silinir.", "Takvim", Beyan.YOK)
+
+    def test_liste_basligindaki_inkar(self):
+        liste = "Aşağıdaki verileri toplamıyoruz:\n\n- Konum\n- Kamera görüntüleri\n\nMikrofonu kullanırız."
+        self.dogrula(liste, "Konum", Beyan.INKAR)
+        self.dogrula(liste, "Kamera", Beyan.INKAR)
+        self.dogrula(liste, "Mikrofon", Beyan.VAR)
+        self.dogrula("Topladığımız veriler:\n1. Konum\n2. Kamera", "Konum", Beyan.VAR)
+        self.dogrula("Toplamadığımız veriler: konum, kamera", "Konum", Beyan.INKAR)
+        self.dogrula(html_metni("<p>Bunları işlemiyoruz:</p><ul><li>Konum</li></ul>"),
+                     "Konum", Beyan.INKAR)
+
+    def test_html(self):
+        m = html_metni("<style>konum</style><p>Rehberinize <b>erişmiyoruz</b></p><p>Kamera</p>")
+        self.assertIs(beyan_bul(m, KALIP["Konum"])[0], Beyan.YOK)
+        self.assertIs(beyan_bul(m, KALIP["Rehber"])[0], Beyan.INKAR)
+        self.assertIs(beyan_bul(m, KALIP["Kamera"])[0], Beyan.VAR)
+
+
+class ApkTesti(unittest.TestCase):
+    """aapt2 ve d8 ile üretilmiş gerçek biçimli APK üzerinde uçtan uca."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.uygulama = apk.oku(ORNEK / "ornek.apk")
+        cls.metin = (ORNEK / "aydinlatma.txt").read_text(encoding="utf-8")
+
+    def test_manifest_ve_dex(self):
+        self.assertEqual(self.uygulama.paket, "com.ornek.kampusyemek")
+        self.assertEqual(len(self.uygulama.izinler), 6)
+        self.assertIn("com/facebook/FacebookSdk", self.uygulama.siniflar)
+
+    def test_bulgular(self):
+        bulgular = karsilastir(self.uygulama, self.metin)
+        self.assertEqual(sorted((b.kod, b.onem.name) for b in bulgular), [
+            ("ARKA_PLAN", "YUKSEK"), ("BEYANSIZ", "ORTA"), ("CELISKI", "YUKSEK"),
+            ("FAZLA_BEYAN", "BILGI"), ("MD10", "ORTA"), ("SDK", "DUSUK"), ("SDK", "DUSUK")])
+        baslik = {b.kod: b.baslik for b in bulgular}
+        self.assertIn("Rehber", baslik["CELISKI"])
+        self.assertIn("Mikrofon", baslik["BEYANSIZ"])
+        self.assertIn("Takvim", baslik["FAZLA_BEYAN"])
+        self.assertIn("hakları", baslik["MD10"])
+
+    def test_kod_izi(self):
+        kanit = {b.kod: b.kanit for b in karsilastir(self.uygulama, self.metin)}
+        self.assertIn("Kodda iz var: ContactsContract", kanit["CELISKI"])
+        self.assertIn("rastlanmadı", kanit["BEYANSIZ"])
+
+    def test_parcali_paket(self):
+        with tempfile.TemporaryDirectory() as g:
+            yol = Path(g) / "ornek.xapk"
+            with zipfile.ZipFile(yol, "w") as z:
+                z.write(ORNEK / "ornek.apk", "base.apk")
+                z.write(ORNEK / "ornek.apk", "split.apk")
+            self.assertEqual(apk.oku(yol), self.uygulama)
+
+    def test_ozel_nitelikli_genel_inkar(self):
+        uygulama = apk.Uygulama("a.b", {"android.permission.BODY_SENSORS"})
+        kodlar = [b.kod for b in karsilastir(
+            uygulama, "Özel nitelikli kişisel verilerinizi toplamaz ve işlemez.")]
+        self.assertIn("CELISKI", kodlar)
+
+    def test_html_kacislama(self):
+        kotu = apk.Uygulama(paket="<script>alert(1)</script>")
+        self.assertNotIn("<script>", rapor.html(kotu, []))
+
+    def test_cikis_kodlari(self):
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            yollar = [str(ORNEK / "ornek.apk"), str(ORNEK / "aydinlatma.txt")]
+            self.assertEqual(main(yollar), 0)
+            self.assertEqual(main(yollar + ["--esik", "yuksek"]), 1)
+            self.assertEqual(main([yollar[1], yollar[1]]), 2)
+
+    def test_bozuk_girdiler_duzgun_hata_verir(self):
+        with zipfile.ZipFile(ORNEK / "ornek.apk") as z:
+            manifest, dex = z.read("AndroidManifest.xml"), z.read("classes.dex")
+        for n in range(0, len(manifest), 7):
+            with contextlib.suppress(axml.AxmlHatasi):
+                axml.coz(manifest[:n])
+        for n in range(0, len(dex), 7):
+            with contextlib.suppress(apk.ApkHatasi):
+                apk.dex_siniflari(dex[:n])
+        with tempfile.TemporaryDirectory() as g:
+            yol = Path(g) / "bos.apk"
+            with zipfile.ZipFile(yol, "w") as z:
+                z.writestr("a", "b")
+            with self.assertRaises(apk.ApkHatasi):
+                apk.oku(yol)
+
+
+if __name__ == "__main__":
+    unittest.main()
