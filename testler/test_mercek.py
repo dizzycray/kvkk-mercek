@@ -50,6 +50,7 @@ class MetinTesti(unittest.TestCase):
         self.dogrula("Kampanyalar SMS ile gönderilir.", "SMS içeriği", Beyan.YOK)
         self.dogrula("Mağazada güvenlik kamerası vardır.", "Kamera", Beyan.YOK)
         self.dogrula("YouTube arama geçmişinizi silebilirsiniz.", "Arama kaydı", Beyan.YOK)
+        self.dogrula("Yüklediğiniz uygulamaları toplarız.", "Yüklü uygulamalar", Beyan.VAR)
         self.dogrula("Çağrı geçmişinizi okuruz.", "Arama kaydı", Beyan.VAR)
         self.dogrula("Takvim yılı sonunda silinir.", "Takvim", Beyan.YOK)
 
