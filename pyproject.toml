@@ -7,6 +7,7 @@ name = "kvkk-mercek"
 description = "Android uygulamasını KVKK/GDPR aydınlatma metniyle karşılaştıran statik analiz aracı"
 readme = "README.md"
 requires-python = ">=3.10"
+license = {file = "LICENSE"}
 dynamic = ["version"]
 
 [project.urls]

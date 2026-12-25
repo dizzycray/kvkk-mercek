@@ -106,3 +106,7 @@ py -m unittest
 ```
 
 `ornek/` içindeki uygulama ve metin kurgusaldır. Örnek APK `py ornek/derle.py` ile yeniden üretilebilir (Android SDK ve JDK gerekir).
+
+## Lisans
+
+[MIT](LICENSE)
