@@ -4,6 +4,8 @@ Bir Android uygulamasının **yaptığı** ile KVKK aydınlatma metninin **söyl
 
 Örneğin metin "rehberinize erişmiyoruz" diyor ama APK `READ_CONTACTS` izni istiyorsa bunu çelişki olarak raporlar.
 
+> **In English:** KVKK Mercek is a static analysis tool that compares what an Android app can do (permissions, bytecode, SDKs) with what its privacy notice says. It reads Turkish and English notices and looks for the items required by Article 10 of KVKK, the Turkish data protection law, or Article 13 of the GDPR. The interface and reports are in Turkish for now. Results are hints for review, not legal advice.
+
 ![KVKK Mercek penceresi: örnek uygulamada 7 bulgu](docs/pencere.png)
 
 **Durum:** Geliştiriliyor. 12 gerçek uygulamada denendi, sonuçlar [aşağıda](#doğrulama).
@@ -20,6 +22,8 @@ Python 3.10+ yeterlidir, ek paket gerekmez.
 py -m mercek ornek/ornek.apk ornek/aydinlatma.txt --html rapor.html
 ```
 
+Türkçe metin KVKK'ya, İngilizce metin GDPR'ye göre incelenir. Yasayı kendin seçmek için `--yasa kvkk` veya `--yasa gdpr` ekle. İngilizce örnek: `ornek/privacy_en.txt`.
+
 `--json` makine tarafından okunur çıktı verir. `--esik yuksek`, yüksek önemde bulgu varsa 1 koduyla çıkar; CI hattında kullanılabilir.
 
 ## Neyi kontrol eder?
@@ -31,6 +35,7 @@ py -m mercek ornek/ornek.apk ornek/aydinlatma.txt --html rapor.html
 | `ARKA_PLAN` | Arka planda konum erişimi açıklanmamış |
 | `SDK` | Analiz veya reklam SDK'sı metinde anılmıyor |
 | `MD10` | KVKK md. 10'daki zorunlu unsurlardan biri bulunamadı |
+| `GDPR13` | GDPR Art. 13'te istenen bilgilerden biri bulunamadı |
 | `FAZLA_BEYAN` | Metinde var, uygulama izni istemiyor |
 
 Bulguların yanında ilgili olabilecek ISO/IEC 27001:2022 Ek A maddesi de gösterilir (`iso.py`). Eşleştirme projenin kendi yorumudur, uygunluk değerlendirmesi değildir.
@@ -49,6 +54,7 @@ Veri türleri ve SDK listesi `kurallar.py` içindedir.
 
 - Hukuki görüş değildir. İzin istenmesi, verinin işlendiğini tek başına kanıtlamaz.
 - "Kodda kullanan" bilgisi kodun var olduğunu gösterir, çalıştığını değil. Yansıma (reflection) ve yerel (C/C++) kod görülmez.
+- GDPR denetimi yalnızca Art. 13'ün her metinde aranabilecek 7 bilgisine bakar. "Varsa" denilen bilgileri (veri koruma görevlisi, üçüncü ülkeye aktarım gibi) denetlemez.
 - Metin analizi kurala dayalıdır; alışılmadık cümle yapılarını yanlış yorumlayabilir.
 - Adı karıştırılmış (obfuscated) SDK'ları göremez.
 - Ağ trafiğini incelemez. AAB desteklenmez.
@@ -63,6 +69,8 @@ Android emülatöründe ön yüklü gelen 12 gerçek uygulama (8–204 MB) kulla
 - **Metin karşılaştırması:** İlk denemede izin ve SDK uyarılarının 13'ünden 9'u yanlış alarmdı. Nedenleri düzeltildi ve teste eklendi, 4 uyarı kaldı. Aynı uygulamalar kuralları düzeltmek için de kullanıldığından bu bağımsız bir doğruluk ölçümü değildir.
 
 Ayrıca mağazada yayımlanan, 5 parçalı bir uygulama kendi Türkçe aydınlatma metniyle karşılaştırıldı. İlk sonuçtaki 6 SDK uyarısından 3'ü yanlıştı: SDK'lar pakette yoktu, izin yönetimi kütüphanesi yalnızca adlarına başvuruyordu. Araç artık SDK'nın kodunu pakette arıyor.
+
+İngilizce desteği için aynı şirketin gizlilik politikasının Türkçe ve İngilizce sürümleri karşılaştırıldı: 11 veri türünün 11'inde aynı sonuç, 12 uygulamanın 12'sinde aynı izin ve SDK bulguları çıktı. Ayrıca 4 farklı İngilizce politikada yalnızca metin analizi denendi. Bu metinler kalıpları düzeltmek için de kullanıldı.
 
 ## Test
 

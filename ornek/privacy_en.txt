@@ -1,0 +1,11 @@
+Campus Food Privacy Notice (fictional example)
+
+Campus Food Ltd. is the data controller. We process your personal data for the
+purposes of delivering your order.
+
+We use your location to show restaurants near you.
+We never access your contacts.
+We do not use your camera without your permission.
+
+The legal basis is the performance of our contract with you. We share your data
+with service providers. You have the right to access and delete your data.

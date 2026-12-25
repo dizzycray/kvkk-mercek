@@ -4,8 +4,8 @@ from dataclasses import dataclass
 from enum import IntEnum
 
 from .apk import Uygulama
-from .kurallar import API_SINIFLARI, INTENTLER, SDKLER, VERI_TURLERI, ZORUNLU_UNSURLAR
-from .metin import Beyan, beyan_bul, geciyor
+from .kurallar import API_SINIFLARI, INTENTLER, INGILIZCE_KALIPLAR, SDKLER, VERI_TURLERI, YASALAR
+from .metin import Beyan, beyan_bul, dil_bul, geciyor
 
 
 class Onem(IntEnum):
@@ -28,8 +28,15 @@ class Bulgu:
     oneri: str
 
 
-def karsilastir(uygulama: Uygulama, metin: str) -> list[Bulgu]:
-    bulgular = _veri_turleri(uygulama, metin) + _sdkler(uygulama, metin) + _unsurlar(metin)
+def yasa_sec(metin: str) -> str:
+    """Yasa belirtilmemişse Türkçe metin KVKK'ya, İngilizce metin GDPR'ye göre incelenir."""
+    return "gdpr" if dil_bul(metin) == "en" else "kvkk"
+
+
+def karsilastir(uygulama: Uygulama, metin: str, yasa: str | None = None) -> list[Bulgu]:
+    dil, kural = dil_bul(metin), YASALAR[yasa or yasa_sec(metin)]
+    bulgular = (_veri_turleri(uygulama, metin, dil) + _sdkler(uygulama, metin, dil, kural)
+                + _unsurlar(metin, dil, kural))
     return sorted(bulgular, key=lambda b: -b.onem)
 
 
@@ -45,11 +52,12 @@ class Satir:
 
 def ozet(uygulama: Uygulama, metin: str) -> list[Satir]:
     """İzni istenen veya metinde geçen her veri türü için üç kaynağı yan yana koyar."""
+    dil = dil_bul(metin)
     kisa_izinler = {i.rsplit(".", 1)[-1] for i in uygulama.izinler}
     satirlar = []
     for tur in VERI_TURLERI:
         izin = not kisa_izinler.isdisjoint(tur.izinler)
-        beyan = _beyan(metin, tur)[0]
+        beyan = _beyan(metin, tur, dil)[0]
         if not izin and beyan is Beyan.YOK:
             continue
         siniflar = API_SINIFLARI.get(tur.ad)
@@ -60,21 +68,23 @@ def ozet(uygulama: Uygulama, metin: str) -> list[Satir]:
             sonuc = "Uyumlu" if beyan is Beyan.INKAR else "İzin yok"
         else:
             sonuc = {Beyan.VAR: "Uyumlu", Beyan.YOK: "Metinde eksik", Beyan.INKAR: "Çelişki"}[beyan]
-        if tur.ad == "Konum" and sonuc == "Uyumlu" and _arka_plan_eksik(kisa_izinler, metin):
+        if tur.ad == "Konum" and sonuc == "Uyumlu" and _arka_plan_eksik(kisa_izinler, metin, dil):
             sonuc = "Kısmen eksik"
         satirlar.append(Satir(tur.ad, izin, kod, beyan, sonuc))
     return satirlar
 
 
-def _arka_plan_eksik(kisa_izinler, metin):
-    return "ACCESS_BACKGROUND_LOCATION" in kisa_izinler and not geciyor(metin, r"\barka ?plan")
+def _arka_plan_eksik(kisa_izinler, metin, dil):
+    return "ACCESS_BACKGROUND_LOCATION" in kisa_izinler and not geciyor(
+        metin, r"\bbackground\b|\bnot (?:in use|using)" if dil == "en" else r"\barka ?plan", dil)
 
 
-def _beyan(metin, tur):
-    beyan = beyan_bul(metin, tur.kalip)
+def _beyan(metin, tur, dil):
+    beyan = beyan_bul(metin, INGILIZCE_KALIPLAR[tur.ad] if dil == "en" else tur.kalip, dil)
     if tur.ozel_nitelikli and beyan[0] is Beyan.YOK:
         # "Özel nitelikli verilerinizi işlemeyiz" sağlık verisini de kapsar (md. 6).
-        genel = beyan_bul(metin, r"\bözel nitelikli")
+        genel = beyan_bul(metin, r"\bspecial categor|\bsensitive (?:personal )?(?:data|information)"
+                          if dil == "en" else r"\bözel nitelikli", dil)
         if genel[0] is Beyan.INKAR:
             return genel
     return beyan
@@ -120,14 +130,14 @@ def _kod_izi(uygulama, tur):
     return " Kodda ilgili sınıflara rastlanmadı; izin kullanılmıyor olabilir."
 
 
-def _veri_turleri(uygulama, metin):
+def _veri_turleri(uygulama, metin, dil):
     bulgular = []
     kisa_izinler = {i.rsplit(".", 1)[-1] for i in uygulama.izinler}
     sinirlar = {i.rsplit(".", 1)[-1]: f" (yalnızca API {n} ve altı)"
                 for i, n in uygulama.ust_surumler.items()}
     for tur in VERI_TURLERI:
         izinler = [i + sinirlar.get(i, "") for i in tur.izinler if i in kisa_izinler]
-        beyan, cumle = _beyan(metin, tur)
+        beyan, cumle = _beyan(metin, tur, dil)
         if izinler and beyan is Beyan.INKAR:
             bulgular.append(Bulgu(
                 "CELISKI", Onem.YUKSEK, f"{tur.ad}: metin inkâr ediyor, uygulama izin istiyor",
@@ -144,7 +154,7 @@ def _veri_turleri(uygulama, metin):
                 "FAZLA_BEYAN", Onem.BILGI, f"{tur.ad}: metinde var, uygulama izni istemiyor",
                 f"Metin: “{cumle}”",
                 "Metin başka bir ürünü kapsıyor veya güncel değil olabilir."))
-    if _arka_plan_eksik(kisa_izinler, metin):
+    if _arka_plan_eksik(kisa_izinler, metin, dil):
         bulgular.append(Bulgu(
             "ARKA_PLAN", Onem.YUKSEK, "Arka planda konum erişimi açıklanmamış",
             "İzin: ACCESS_BACKGROUND_LOCATION",
@@ -152,17 +162,18 @@ def _veri_turleri(uygulama, metin):
     return bulgular
 
 
-def _sdkler(uygulama, metin):
+def _sdkler(uygulama, metin, dil, yasa):
     # Alıcı grubunu belirtmek yeterli olabildiği için isim eksikliği tek başına ağır değil.
-    aktarim_var = geciyor(metin, r"\baktar[ıim]|\büçüncü (?:kişi|taraf)")
+    aktarim_var = geciyor(metin, r"\bthird part|\bservice provider|\brecipient" if dil == "en"
+                          else r"\baktar[ıim]|\büçüncü (?:kişi|taraf)", dil)
     return [Bulgu(
         "SDK", Onem.DUSUK if aktarim_var else Onem.ORTA, f"{sdk.ad} metinde anılmıyor",
         f"Uygulamada {next(o for o in sdk.on_ek if _sinif_var(uygulama.tanimlilar, o)).replace('/', '.')} sınıfları var",
-        "Hangi verinin gittiğini ve yurt dışına aktarım olup olmadığını (md. 9) kontrol edin.")
-        for sdk in bulunan_sdkler(uygulama) if not geciyor(metin, sdk.kalip)]
+        f"Hangi verinin gittiğini ve yurt dışına aktarım olup olmadığını ({yasa.aktarim}) kontrol edin.")
+        for sdk in bulunan_sdkler(uygulama) if not geciyor(metin, sdk.kalip, "en")]  # marka adları: "Insider" -> "insider"
 
 
-def _unsurlar(metin):
-    return [Bulgu("MD10", Onem.ORTA, f"Zorunlu unsur bulunamadı: {ad}", f"KVKK {madde}",
+def _unsurlar(metin, dil, yasa):
+    return [Bulgu(yasa.kod, Onem.ORTA, f"Zorunlu unsur bulunamadı: {u.ad}", f"{yasa.ad} {u.madde}",
                   "Aydınlatma metnine bu bölümü ekleyin.")
-            for ad, madde, kalip in ZORUNLU_UNSURLAR if not geciyor(metin, kalip)]
+            for u in yasa.unsurlar if not geciyor(metin, u.en if dil == "en" else u.tr, dil)]

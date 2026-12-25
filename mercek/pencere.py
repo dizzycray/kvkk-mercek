@@ -8,6 +8,7 @@ from . import rapor
 from .apk import ApkHatasi
 from .iso import ilgili_madde
 
+YASA_SECENEKLERI = {"Yasa: metnin diline göre": None, "KVKK": "kvkk", "GDPR": "gdpr"}
 RENKLER = {"YUKSEK": "#a8201a", "ORTA": "#8a5300", "DUSUK": "#28607d", "BILGI": "#56636a"}
 
 
@@ -33,6 +34,9 @@ class Pencere(tk.Tk):
         self.kaydet_dugmesi = ttk.Button(dugmeler, text="HTML rapor kaydet",
                                          command=self.kaydet, state="disabled")
         self.kaydet_dugmesi.pack(side="left", padx=8)
+        self.yasa = ttk.Combobox(dugmeler, values=list(YASA_SECENEKLERI), state="readonly", width=22)
+        self.yasa.current(0)
+        self.yasa.pack(side="left")
 
         alt = ttk.Frame(self, padding=(16, 0, 16, 16))
         alt.pack(fill="both", expand=True)
@@ -72,7 +76,8 @@ class Pencere(tk.Tk):
             messagebox.showinfo("Eksik dosya", "Önce iki dosyayı da seçin.", parent=self)
             return
         try:
-            self.sonuc = incele(self.apk_yolu.get(), self.metin_yolu.get())
+            self.sonuc = incele(self.apk_yolu.get(), self.metin_yolu.get(),
+                                YASA_SECENEKLERI[self.yasa.get()])
         except (OSError, UnicodeDecodeError, ApkHatasi) as hata:
             self.sonuc = None
             self.kaydet_dugmesi.configure(state="disabled")

@@ -8,6 +8,7 @@ ISO_MADDELERI = {
     "BEYANSIZ": "A.5.34 Mahremiyet ve kişisel verilerin korunması",
     "ARKA_PLAN": "A.5.34 Mahremiyet ve kişisel verilerin korunması",
     "MD10": "A.5.31 Yasal, düzenleyici ve sözleşmesel gereklilikler",
+    "GDPR13": "A.5.31 Yasal, düzenleyici ve sözleşmesel gereklilikler",
     "SDK": "A.5.19 Tedarikçi ilişkilerinde bilgi güvenliği",
 }
 

@@ -57,7 +57,7 @@ VERI_TURLERI = (
              r"\bsağlık (?:veri|bilgi)\w*|\bnabız|\bkalp atış\w*|\badım sayı\w*|\bfiziksel aktivite",
              ozel_nitelikli=True),
     VeriTuru("Cihaz ve reklam kimliği", ("AD_ID", "READ_PHONE_STATE", "READ_PHONE_NUMBERS"),
-             r"\breklam (?:kimli|tanımlayıcı)\w*|\bcihaz (?:kimli|bilgi|tanımlayıcı)\w*|\bimei\b"),
+             r"\breklam (?:kimli|tanımlayıcı)\w*|\bcihaz (?:kimli|bilgi|tanımlayıcı)\w*|\b[iı]me[iı]\b"),
     VeriTuru("Yüklü uygulamalar", ("QUERY_ALL_PACKAGES",), r"\b(?:yüklü|kurulu|yüklediğiniz) uygulama\w*"),
 )
 
@@ -89,14 +89,75 @@ SDKLER = (
     Sdk("Netmera", ("com/netmera",), r"\bnetmera"),
 )
 
-# KVKK md. 10 uyarınca aydınlatmada bulunması gereken unsurlar.
-ZORUNLU_UNSURLAR = (
-    ("Veri sorumlusunun kimliği", "md. 10/1-a", r"\bveri sorumlusu"),
-    ("İşleme amacı", "md. 10/1-b", r"\bama[cç]"),
-    ("Kimlere aktarıldığı", "md. 10/1-c", r"\baktar[ıim]|\bpaylaş"),
-    ("Toplama yöntemi", "md. 10/1-ç", r"\byöntem|\belektronik ortam|\botomatik"),
-    ("Hukuki sebep", "md. 10/1-ç",
-     r"\bhukuki sebe[bp]|\baçık rıza|\bmeşru menfaat|\bsözleşmenin (?:kurulması|ifası)"),
-    ("İlgili kişinin hakları", "md. 10/1-d",
-     r"\b11 ?\.? ?(?:inci )?madde|\bmadde 11\b|\bhaklarınız|\bilgili kişi\w* hak"),
+# İngilizce metinlerde aynı veri türleri.
+INGILIZCE_KALIPLAR = {
+    "Konum": r"\b(?:geo)?location\b(?! of (?:our|the|its))|\bgps\b",
+    "Rehber": r"\bcontacts\b(?! (?:us|our|your|the|support|a)\b)|\bcontact lists?\b|\baddress book|\bphonebook",
+    "Kamera": r"(?<!security )\bcamera",
+    "Mikrofon": r"\bmicrophone|\b(?:voice|audio) recording",
+    "SMS içeriği": r"\bsms (?:messages|content)|\byour text messages|\bread (?:\w+ ){0,2}text messages|\bcontents? of (?:your )?messages",
+    "Arama kaydı": r"\bcall (?:logs?|history|records?)\b|\bcalling-party number",
+    "Takvim": r"\bcalendar\b(?! (?:year|day|month|quarter))",
+    "Fotoğraf ve medya": r"\bphotos?\b|\b(?:your|profile) pictures?\b|\bmedia files|\bgallery",
+    "Sağlık ve hareket": r"\bhealth (?:data|information)|\bheart rate|\bstep count|\bphysical activity",
+    "Cihaz ve reklam kimliği": r"\b(?:advertising|device|ad) id(?:s|entifiers?)?\b|\bunique identifier"
+                               r"|\bdevice information|\bimei\b",
+    "Yüklü uygulamalar": r"\binstalled app|\bapps? (?:you(?: ha)?ve )?installed",
+}
+
+
+@dataclass(frozen=True)
+class Unsur:
+    """Aydınlatma metninde bulunması gereken bir bilgi."""
+    ad: str
+    madde: str
+    tr: str
+    en: str
+
+
+_SORUMLU = r"\bcontroller\b|\bresponsible for (?:your|the processing)|\bcontact us\b"
+_AMAC = r"\bpurposes?\b|\bwe use\b.{0,80}\bto\b"
+_AKTARIM = r"\bthird part|\bservice providers?\b|\bshare\b|\bdisclos|\brecipients?\b"
+_SEBEP = (r"\b(?:legal|lawful) (?:bas[ie]s|grounds?)|\blegitimate interest|\byour consent"
+          r"|\bperformance of (?:a|the|our) contract")
+_HAKLAR = (r"\byour (?:\w+ ){0,3}rights\b|\brights? to (?:access|request|object|rectif|eras|delet)"
+           r"|\bdata portability")
+_SEBEP_TR = r"\bhukuki sebe[bp]|\baçık rıza|\bmeşru menfaat|\bsözleşmenin (?:kurulması|ifası)"
+_HAKLAR_TR = r"\b11 ?\.? ?(?:inci )?madde|\bmadde 11\b|\bhaklarınız|\bilgili kişi\w* hak"
+
+KVKK = (
+    Unsur("Veri sorumlusunun kimliği", "md. 10/1-a", r"\bveri sorumlusu", _SORUMLU),
+    Unsur("İşleme amacı", "md. 10/1-b", r"\bama[cç]", _AMAC),
+    Unsur("Kimlere aktarıldığı", "md. 10/1-c", r"\baktar[ıim]|\bpaylaş", _AKTARIM),
+    Unsur("Toplama yöntemi", "md. 10/1-ç", r"\byöntem|\belektronik ortam|\botomatik",
+          r"\bautomatically\b|\bhow we collect|\byou (?:provide|give)|\bcookies"),
+    Unsur("Hukuki sebep", "md. 10/1-ç", _SEBEP_TR, _SEBEP),
+    Unsur("İlgili kişinin hakları", "md. 10/1-d", _HAKLAR_TR, _HAKLAR),
 )
+# Yalnızca "varsa" veya "uygulanabilirse" denilen maddeler (ör. veri koruma görevlisi,
+# üçüncü ülkeye aktarım) eksik sayılmaz: gerekip gerekmediği metinden anlaşılamaz.
+GDPR = (
+    Unsur("Veri sorumlusunun kimliği ve iletişim bilgisi", "Art. 13(1)(a)",
+          r"\bveri sorumlusu", _SORUMLU),
+    Unsur("İşleme amacı", "Art. 13(1)(c)", r"\bama[cç]", _AMAC),
+    Unsur("Hukuki dayanak", "Art. 13(1)(c)", _SEBEP_TR, _SEBEP),
+    Unsur("Alıcılar", "Art. 13(1)(e)", r"\baktar[ıim]|\bpaylaş", _AKTARIM),
+    Unsur("Saklama süresi", "Art. 13(2)(a)", r"\bsaklama süre|\bsaklan|\bmuhafaza ed",
+          r"\bretain|\bretention|\bhow long\b|\bas long as\b"),
+    Unsur("İlgili kişinin hakları", "Art. 13(2)(b)", _HAKLAR_TR, _HAKLAR),
+    Unsur("Denetim makamına şikâyet hakkı", "Art. 13(2)(d)",
+          r"\bdenetim (?:makam|yetkili|kurum)|\bveri koruma (?:yetkili|otorite|kurum)|\bşik[aâ]yet (?:hakkı|etme|başvuru)",
+          r"\bsupervisory authorit|\bdata protection authorit|\blodge a complaint"),
+)
+
+
+@dataclass(frozen=True)
+class Yasa:
+    ad: str
+    kod: str       # eksik unsur bulgusunun kodu
+    aktarim: str   # yurt dışına aktarımı düzenleyen bölüm
+    unsurlar: tuple
+
+
+YASALAR = {"kvkk": Yasa("KVKK", "MD10", "KVKK md. 9", KVKK),
+           "gdpr": Yasa("GDPR", "GDPR13", "GDPR Bölüm V", GDPR)}

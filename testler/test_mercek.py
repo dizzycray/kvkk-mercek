@@ -9,8 +9,8 @@ from mercek import apk, axml, kod, rapor
 from mercek.__main__ import main
 from mercek.iso import ISO_MADDELERI
 from mercek.analiz import bulunan_sdkler, karsilastir, ozet
-from mercek.kurallar import VERI_TURLERI
-from mercek.metin import Beyan, beyan_bul, html_metni
+from mercek.kurallar import INGILIZCE_KALIPLAR, VERI_TURLERI
+from mercek.metin import Beyan, beyan_bul, dil_bul, html_metni
 
 ORNEK = Path(__file__).parent.parent / "ornek"
 KALIP = {t.ad: t.kalip for t in VERI_TURLERI}
@@ -72,6 +72,54 @@ class MetinTesti(unittest.TestCase):
         self.assertIs(beyan_bul(m, KALIP["Kamera"])[0], Beyan.VAR)
 
 
+class IngilizceTesti(unittest.TestCase):
+    def dogrula(self, cumle, tur, beklenen):
+        with self.subTest(cumle=cumle):
+            self.assertIs(beyan_bul(cumle, INGILIZCE_KALIPLAR[tur], "en")[0], beklenen)
+
+    def test_kaliplar_eksiksiz(self):
+        self.assertEqual(set(INGILIZCE_KALIPLAR), set(KALIP))
+
+    def test_dil(self):
+        self.assertEqual(dil_bul("We collect your location and share it with the store."), "en")
+        self.assertEqual(dil_bul("Konumunuzu siparişiniz için işliyoruz ve saklıyoruz."), "tr")
+
+    def test_beyan(self):
+        for c in ("We collect your location.", "IF YOU ALLOW IT, WE USE LOCATION.",
+                  "We do not collect your location without your permission.",
+                  "We do not use your location for advertising.", "We never sell your location."):
+            self.dogrula(c, "Konum", Beyan.VAR)
+
+    def test_inkar(self):
+        for c in ("We do not collect your location.", "We don’t ever access your precise location.",
+                  "Your location is never collected.", "No location data is stored.",
+                  "We do not collect:\n- Location\n- Contacts"):
+            self.dogrula(c, "Konum", Beyan.INKAR)
+
+    def test_yan_cumle(self):
+        c = "We collect your location, but we do not access your contacts."
+        self.dogrula(c, "Konum", Beyan.VAR)
+        self.dogrula(c, "Rehber", Beyan.INKAR)
+
+    def test_benzer_kelimeler(self):
+        self.dogrula("Your device contacts our servers.", "Rehber", Beyan.YOK)
+        self.dogrula("Here is the big picture.", "Fotoğraf ve medya", Beyan.YOK)
+        self.dogrula("The location of our servers is Germany.", "Konum", Beyan.YOK)
+        self.dogrula("At the end of each calendar year we report.", "Takvim", Beyan.YOK)
+        self.dogrula("The service supports sending text messages.", "SMS içeriği", Beyan.YOK)
+
+    def test_yasa(self):
+        bos = apk.Uygulama("a.b")
+        en = "We use your data to provide the service and we share it with third parties."
+        self.assertIn("GDPR Art. 13(2)(a)", [b.kanit for b in karsilastir(bos, en)])
+        self.assertIn("KVKK md. 10/1-d", [b.kanit for b in karsilastir(bos, en, "kvkk")])
+        self.assertIn("GDPR Art. 13(2)(d)", [b.kanit for b in karsilastir(bos, "Veri ve amaç.", "gdpr")])
+
+    def test_marka_adi_turkce_metinde(self):
+        uygulama = apk.Uygulama("a.b", tanimlilar={"com/useinsider/insider/Insider"})
+        self.assertNotIn("SDK", [b.kod for b in karsilastir(uygulama, "Insider ile ve bir hizmet için")])
+
+
 class ApkTesti(unittest.TestCase):
     """aapt2 ve d8 ile üretilmiş gerçek biçimli APK üzerinde uçtan uca."""
 
@@ -95,6 +143,15 @@ class ApkTesti(unittest.TestCase):
         self.assertIn("Mikrofon", baslik["BEYANSIZ"])
         self.assertIn("Takvim", baslik["FAZLA_BEYAN"])
         self.assertIn("hakları", baslik["MD10"])
+
+    def test_ingilizce_ornek(self):
+        metin = (ORNEK / "privacy_en.txt").read_text(encoding="utf-8")
+        bulgular = {(b.kod, b.kanit if b.kod == "GDPR13" else b.baslik.split(":")[0])
+                    for b in karsilastir(self.uygulama, metin) if b.kod != "SDK"}
+        self.assertEqual(bulgular, {
+            ("CELISKI", "Rehber"), ("BEYANSIZ", "Mikrofon"),
+            ("ARKA_PLAN", "Arka planda konum erişimi açıklanmamış"),
+            ("GDPR13", "GDPR Art. 13(2)(a)"), ("GDPR13", "GDPR Art. 13(2)(d)")})
 
     def test_kod_izi(self):
         kanit = {b.kod: b.kanit for b in karsilastir(self.uygulama, self.metin)}
@@ -147,7 +204,7 @@ class ApkTesti(unittest.TestCase):
         self.assertIn("CELISKI", kodlar)
 
     def test_iso_maddeleri(self):
-        kodlar = {"CELISKI", "BEYANSIZ", "ARKA_PLAN", "SDK", "MD10", "FAZLA_BEYAN"}
+        kodlar = {"CELISKI", "BEYANSIZ", "ARKA_PLAN", "SDK", "MD10", "GDPR13", "FAZLA_BEYAN"}
         self.assertLessEqual(set(ISO_MADDELERI), kodlar, "Bulgu kodu yanlış yazılmış")
         bulgular = karsilastir(self.uygulama, self.metin)
         self.assertIn(ISO_MADDELERI["CELISKI"], rapor.metin(self.uygulama, bulgular))

@@ -32,9 +32,30 @@ CEKIMLI_FIIL_VE_VIRGUL = re.compile(
     r"|(?<=m[ae]z)|(?<=[dt][ıiuü]r)), ")
 
 
-def sadelestir(metin: str) -> str:
+_FIIL = "collect|access|use|process|read|store|request|track|record|gather|obtain|receive|save|log|keep"
+_FIIL_3 = "collected|accessed|used|processed|read|stored|requested|tracked|recorded|gathered|obtained|saved|logged|kept"
+OLUMSUZ_EN = re.compile(
+    rf"\b(?:(?:do|does|did|will|can) not|dont|doesnt|didnt|wont|cannot|cant|never)(?: \w+){{0,3}}? (?:{_FIIL})\b"
+    rf"|\b(?:(?:is|are) (?:not|never)|isnt|arent)(?: \w+)? (?:{_FIIL_3})\b"
+    rf"|\bno (?:\w+ ){{1,4}}(?:is|are) (?:{_FIIL_3})\b")
+KOSUL_EN = re.compile(r"\bwithout (?:\w+ ){0,3}(?:consent|permission)|\bunless\b|\bexcept\b"
+                      r"|\bother than\b|\bonly if\b|\bfor (?!any\b)|\bto (?:serve|target|show|advertise)")
+YAN_CUMLE_EN = re.compile(r"\b(?:but|however|although|though)\b|, (?:and )?(?=(?:we|you|it|our)\b)")
+_SIK_TR = re.compile(r"\b(?:ve|bir|için|ile|veya|bu|olarak)\b")
+_SIK_EN = re.compile(r"\b(?:the|and|of|to|your|we|or)\b")
+
+
+def dil_bul(metin: str) -> str:
+    """Sık geçen kelimelere bakarak "tr" veya "en" döndürür."""
+    kucuk = metin.lower()
+    return "en" if len(_SIK_EN.findall(kucuk)) > len(_SIK_TR.findall(kucuk)) else "tr"
+
+
+def sadelestir(metin: str, dil: str = "tr") -> str:
     metin = unicodedata.normalize("NFC", metin)
-    metin = metin.replace("İ", "i").replace("I", "ı").lower()
+    if dil == "tr":
+        metin = metin.replace("İ", "i").replace("I", "ı")
+    metin = metin.lower()
     return re.sub(r"['’‘`]", "", metin)
 
 
@@ -55,36 +76,40 @@ def listeleri_ac(metin: str) -> str:
     return "\n".join(satirlar)
 
 
-def cumleler(metin: str) -> list[str]:
+def cumleler(metin: str, dil: str = "tr") -> list[str]:
     # PDF'ten kopyalanan metinde satır ortasından bölünmüş cümleleri birleştir.
     metin = re.sub(r"(?<=[^\s.:;!?])[ \t]*\r?\n[ \t]*(?=[a-zçğıöşü])", " ", metin)
     metin = listeleri_ac(metin)
     parcalar = []
-    for cumle in re.split(r"[.!?;\n]+", sadelestir(metin)):
+    for cumle in re.split(r"[.!?;\n]+", sadelestir(metin, dil)):
+        if dil == "en":
+            parcalar += YAN_CUMLE_EN.split(cumle)
+            continue
         for yan in BAGLAC.split(cumle):
             parcalar += CEKIMLI_FIIL_VE_VIRGUL.split(yan)
     return [re.sub(r"\s+", " ", p).strip() for p in parcalar if p.strip()]
 
 
-def beyan_bul(metin: str, kalip: str) -> tuple[Beyan, str]:
+def beyan_bul(metin: str, kalip: str, dil: str = "tr") -> tuple[Beyan, str]:
     """Veri türü için beyan durumunu ve dayanak cümleyi döndürür.
 
     Metin hem beyan hem inkâr içeriyorsa inkâr öne çıkar; bu, incelenmesi
     gereken bir tutarsızlıktır.
     """
+    olumsuz, kosul = (OLUMSUZ_EN, KOSUL_EN) if dil == "en" else (OLUMSUZ_FIIL, KOSUL)
     beyan = (Beyan.YOK, "")
-    for cumle in cumleler(metin):
+    for cumle in cumleler(metin, dil):
         if not re.search(kalip, cumle):
             continue
-        if OLUMSUZ_FIIL.search(cumle) and not KOSUL.search(cumle):
+        if olumsuz.search(cumle) and not kosul.search(cumle):
             return Beyan.INKAR, cumle
         if beyan[0] is Beyan.YOK:
             beyan = (Beyan.VAR, cumle)
     return beyan
 
 
-def geciyor(metin: str, kalip: str) -> bool:
-    return re.search(kalip, sadelestir(metin)) is not None
+def geciyor(metin: str, kalip: str, dil: str = "tr") -> bool:
+    return re.search(kalip, sadelestir(metin, dil)) is not None
 
 
 class _HtmlMetni(HTMLParser):
