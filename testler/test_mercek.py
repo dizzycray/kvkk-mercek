@@ -7,6 +7,7 @@ from pathlib import Path
 
 from mercek import apk, axml, kod, rapor
 from mercek.__main__ import main
+from mercek.iso import ISO_MADDELERI
 from mercek.analiz import bulunan_sdkler, karsilastir, ozet
 from mercek.kurallar import VERI_TURLERI
 from mercek.metin import Beyan, beyan_bul, html_metni
@@ -144,6 +145,13 @@ class ApkTesti(unittest.TestCase):
         kodlar = [b.kod for b in karsilastir(
             uygulama, "Özel nitelikli kişisel verilerinizi toplamaz ve işlemez.")]
         self.assertIn("CELISKI", kodlar)
+
+    def test_iso_maddeleri(self):
+        kodlar = {"CELISKI", "BEYANSIZ", "ARKA_PLAN", "SDK", "MD10", "FAZLA_BEYAN"}
+        self.assertLessEqual(set(ISO_MADDELERI), kodlar, "Bulgu kodu yanlış yazılmış")
+        bulgular = karsilastir(self.uygulama, self.metin)
+        self.assertIn(ISO_MADDELERI["CELISKI"], rapor.metin(self.uygulama, bulgular))
+        self.assertIn(ISO_MADDELERI["CELISKI"], rapor.html(self.uygulama, bulgular))
 
     def test_html_kacislama(self):
         kotu = apk.Uygulama(paket="<script>alert(1)</script>")

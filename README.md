@@ -33,6 +33,8 @@ py -m mercek ornek/ornek.apk ornek/aydinlatma.txt --html rapor.html
 | `MD10` | KVKK md. 10'daki zorunlu unsurlardan biri bulunamadı |
 | `FAZLA_BEYAN` | Metinde var, uygulama izni istemiyor |
 
+Bulguların yanında ilgili olabilecek ISO/IEC 27001:2022 Ek A maddesi de gösterilir (`iso.py`). Eşleştirme projenin kendi yorumudur, uygunluk değerlendirmesi değildir.
+
 ## Nasıl çalışır?
 
 1. `axml.py` ikili `AndroidManifest.xml` dosyasını çözer.

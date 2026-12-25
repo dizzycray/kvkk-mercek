@@ -6,6 +6,7 @@ from tkinter import filedialog, messagebox, ttk
 
 from . import rapor
 from .apk import ApkHatasi
+from .iso import ilgili_madde
 
 RENKLER = {"YUKSEK": "#a8201a", "ORTA": "#8a5300", "DUSUK": "#28607d", "BILGI": "#56636a"}
 
@@ -82,7 +83,10 @@ class Pencere(tk.Tk):
                     (rapor.tablo_metni(tablo) + "\n\n", "tablo")]
         for b in bulgular:
             parcalar += [(f"{b.onem.etiket}\n", b.onem.name), (f"{b.baslik}\n", "baslik"),
-                         (f"{b.kanit}\nÖneri: {b.oneri}\n\n", "")]
+                         (f"{b.kanit}\nÖneri: {b.oneri}\n", "")]
+            if ilgili_madde(b.kod):
+                parcalar.append((f"İlgili ISO 27001 maddesi: {ilgili_madde(b.kod)}\n", "soluk"))
+            parcalar.append(("\n", ""))
         self._yaz(parcalar + [(rapor.UYARI, "soluk")])
         self.kaydet_dugmesi.configure(state="normal")
 

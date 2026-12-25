@@ -2,8 +2,11 @@
 import json
 from html import escape
 
+from .iso import ilgili_madde
+
 UYARI = ("Bu rapor otomatik bir ön incelemedir, hukuki görüş değildir. İzin istenmesi, "
-         "verinin gerçekten işlendiğini tek başına kanıtlamaz.")
+         "verinin gerçekten işlendiğini tek başına kanıtlamaz. ISO maddeleri bilgi amaçlıdır, "
+         "uygunluk değerlendirmesi değildir.")
 
 
 KOD = {True: "var", False: "yok", None: "bakılmadı"}
@@ -28,7 +31,10 @@ def metin(uygulama, bulgular, tablo=()):
         satirlar += [tablo_metni(tablo), ""]
     for b in bulgular:
         satirlar += [f"[{b.onem.etiket}] {b.baslik}", f"    Kanıt: {b.kanit}",
-                     f"    Öneri: {b.oneri}", ""]
+                     f"    Öneri: {b.oneri}"]
+        if ilgili_madde(b.kod):
+            satirlar.append(f"    İlgili ISO 27001 maddesi: {ilgili_madde(b.kod)}")
+        satirlar.append("")
     return "\n".join(satirlar + [UYARI])
 
 
@@ -37,7 +43,8 @@ def json_rapor(uygulama, bulgular, tablo=()):
         "paket": uygulama.paket, "izinler": sorted(uygulama.izinler),
         "ozet": [dict(zip(("veri", "izin", "kod", "metin", "sonuc"), _satir(s))) for s in tablo],
         "bulgular": [{"kod": b.kod, "onem": b.onem.etiket, "baslik": b.baslik,
-                      "kanit": b.kanit, "oneri": b.oneri} for b in bulgular],
+                      "kanit": b.kanit, "oneri": b.oneri,
+                      "iso_27001": ilgili_madde(b.kod)} for b in bulgular],
         "uyari": UYARI}, ensure_ascii=False, indent=2)
 
 
@@ -61,12 +68,17 @@ footer{border-top:1px solid #d5dbde;padding-top:16px;color:#56636a;font-size:14p
 """
 
 
+def _iso_html(kod):
+    madde = ilgili_madde(kod)
+    return f"<p><strong>İlgili ISO 27001 maddesi:</strong> {escape(madde)}</p>" if madde else ""
+
+
 def html(uygulama, bulgular, tablo=()):
     # APK ve metin güvenilmeyen girdidir; her değer kaçışlanır.
     govde = "".join(
         f'<article><span class="onem {b.onem.name}">{b.onem.etiket}</span>'
         f"<h2>{escape(b.baslik)}</h2><p>{escape(b.kanit)}</p>"
-        f"<p><strong>Öneri:</strong> {escape(b.oneri)}</p></article>" for b in bulgular)
+        f"<p><strong>Öneri:</strong> {escape(b.oneri)}</p>{_iso_html(b.kod)}</article>" for b in bulgular)
     ozet = ""
     if tablo:
         basliklar = "".join(f"<th>{b}</th>" for b in BASLIKLAR)
