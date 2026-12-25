@@ -5,7 +5,7 @@ import unittest
 import zipfile
 from pathlib import Path
 
-from mercek import apk, axml, kod, rapor
+from mercek import apk, axml, kod, olcum, rapor
 from mercek.__main__ import main
 from mercek.iso import ISO_MADDELERI
 from mercek.analiz import bulunan_sdkler, karsilastir, ozet
@@ -118,6 +118,26 @@ class IngilizceTesti(unittest.TestCase):
     def test_marka_adi_turkce_metinde(self):
         uygulama = apk.Uygulama("a.b", tanimlilar={"com/useinsider/insider/Insider"})
         self.assertNotIn("SDK", [b.kod for b in karsilastir(uygulama, "Insider ile ve bir hizmet için")])
+
+
+class OlcumTesti(unittest.TestCase):
+    def test_hazirla_ve_olc(self):
+        with tempfile.TemporaryDirectory() as g:
+            tablo = Path(g) / "etiketler.csv"
+            (Path(g) / "a.txt").write_text(
+                "Konumunuzu ve kameranızı bir hizmet için kullanırız. Rehberinize erişmiyoruz.",
+                encoding="utf-8")
+            olcum.hazirla(g, tablo)
+            with self.assertRaises(FileExistsError):
+                olcum.hazirla(g, tablo)
+            metin = tablo.read_text(encoding="utf-8-sig")
+            for tur, etiket in (("Konum", "var"), ("Rehber", "VAR"), ("Kamera", "yok"), ("Takvim", "inkâr")):
+                metin = metin.replace(f";{tur};", f";{tur};{etiket}")
+            tablo.write_text(metin, encoding="utf-8-sig")
+            sayilar, hatalar = olcum.olc(g, tablo)
+        self.assertEqual({h[0]: h[2] for h in hatalar},
+                         {"yon_hatasi": "Rehber", "yanlis_eslesme": "Kamera", "kacirma": "Takvim"})
+        self.assertEqual((sayilar["dogru"], sayilar["bos"]), (1, 7))
 
 
 class ApkTesti(unittest.TestCase):

@@ -3,3 +3,7 @@ __pycache__/
 rapor.html
 deneme*.txt
 gercek/
+olcum/
+*.egg-info/
+build/
+dist/

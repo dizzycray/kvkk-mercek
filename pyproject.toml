@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kvkk-mercek"
+description = "Android uygulamasını KVKK/GDPR aydınlatma metniyle karşılaştıran statik analiz aracı"
+readme = "README.md"
+requires-python = ">=3.10"
+dynamic = ["version"]
+
+[project.urls]
+Repository = "https://github.com/dizzycray/kvkk-mercek"
+
+[project.scripts]
+kvkk-mercek = "mercek.__main__:main"
+
+[tool.setuptools]
+packages = ["mercek"]
+
+[tool.setuptools.dynamic]
+version = {attr = "mercek.__version__"}

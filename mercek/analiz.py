@@ -57,7 +57,7 @@ def ozet(uygulama: Uygulama, metin: str) -> list[Satir]:
     satirlar = []
     for tur in VERI_TURLERI:
         izin = not kisa_izinler.isdisjoint(tur.izinler)
-        beyan = _beyan(metin, tur, dil)[0]
+        beyan = beyan_ver(metin, tur, dil)[0]
         if not izin and beyan is Beyan.YOK:
             continue
         siniflar = API_SINIFLARI.get(tur.ad)
@@ -79,7 +79,8 @@ def _arka_plan_eksik(kisa_izinler, metin, dil):
         metin, r"\bbackground\b|\bnot (?:in use|using)" if dil == "en" else r"\barka ?plan", dil)
 
 
-def _beyan(metin, tur, dil):
+def beyan_ver(metin, tur, dil):
+    """Metnin bu veri türü için ne dediğini ve dayanak cümleyi döndürür."""
     beyan = beyan_bul(metin, INGILIZCE_KALIPLAR[tur.ad] if dil == "en" else tur.kalip, dil)
     if tur.ozel_nitelikli and beyan[0] is Beyan.YOK:
         # "Özel nitelikli verilerinizi işlemeyiz" sağlık verisini de kapsar (md. 6).
@@ -137,7 +138,7 @@ def _veri_turleri(uygulama, metin, dil):
                 for i, n in uygulama.ust_surumler.items()}
     for tur in VERI_TURLERI:
         izinler = [i + sinirlar.get(i, "") for i in tur.izinler if i in kisa_izinler]
-        beyan, cumle = _beyan(metin, tur, dil)
+        beyan, cumle = beyan_ver(metin, tur, dil)
         if izinler and beyan is Beyan.INKAR:
             bulgular.append(Bulgu(
                 "CELISKI", Onem.YUKSEK, f"{tur.ad}: metin inkâr ediyor, uygulama izin istiyor",
@@ -175,5 +176,5 @@ def _sdkler(uygulama, metin, dil, yasa):
 
 def _unsurlar(metin, dil, yasa):
     return [Bulgu(yasa.kod, Onem.ORTA, f"Zorunlu unsur bulunamadı: {u.ad}", f"{yasa.ad} {u.madde}",
-                  "Aydınlatma metnine bu bölümü ekleyin.")
+                  f"Aydınlatma metnine bu bölümü ekleyin. Dayanak: {yasa.kaynak}")
             for u in yasa.unsurlar if not geciyor(metin, u.en if dil == "en" else u.tr, dil)]

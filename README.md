@@ -14,6 +14,15 @@ Bir Android uygulamasının **yaptığı** ile KVKK aydınlatma metninin **söyl
 
 Python 3.10+ yeterlidir, ek paket gerekmez.
 
+**Kurulum (isteğe bağlı):**
+
+```
+pip install git+https://github.com/dizzycray/kvkk-mercek
+kvkk-mercek uygulama.apk aydinlatma.txt
+```
+
+Parametresiz `kvkk-mercek` pencereyi açar. Kurmadan kullanmak için depoyu indirip aşağıdaki yolları izleyebilirsin.
+
 **Pencere:** `baslat.pyw` dosyasına çift tıkla, uygulamayı ve metni seç, Karşılaştır'a bas.
 
 **Komut satırı:**
@@ -50,6 +59,15 @@ Bulguların yanında ilgili olabilecek ISO/IEC 27001:2022 Ek A maddesi de göste
 
 Veri türleri ve SDK listesi `kurallar.py` içindedir.
 
+## Kuralların kaynağı
+
+| Yasa | Bakılan madde | Resmi metin | Son kontrol |
+|---|---|---|---|
+| KVKK | md. 10 | [kvkk.gov.tr](https://www.kvkk.gov.tr/Icerik/6649/Personal-Data-Protection-Law) | 2026-12-25 |
+| GDPR | Art. 13 | [EUR-Lex](https://eur-lex.europa.eu/eli/reg/2016/679/oj) | 2026-12-25 |
+
+Kontrol edilen, madde numaraları ve istenen bilgilerdir. Bunları metinde arayan kalıplar projenin kendi yorumudur ve bir hukukçu tarafından incelenmemiştir.
+
 ## Sınırlar
 
 - Hukuki görüş değildir. İzin istenmesi, verinin işlendiğini tek başına kanıtlamaz.
@@ -71,6 +89,15 @@ Android emülatöründe ön yüklü gelen 12 gerçek uygulama (8–204 MB) kulla
 Ayrıca mağazada yayımlanan, 5 parçalı bir uygulama kendi Türkçe aydınlatma metniyle karşılaştırıldı. İlk sonuçtaki 6 SDK uyarısından 3'ü yanlıştı: SDK'lar pakette yoktu, izin yönetimi kütüphanesi yalnızca adlarına başvuruyordu. Araç artık SDK'nın kodunu pakette arıyor.
 
 İngilizce desteği için aynı şirketin gizlilik politikasının Türkçe ve İngilizce sürümleri karşılaştırıldı: 11 veri türünün 11'inde aynı sonuç, 12 uygulamanın 12'sinde aynı izin ve SDK bulguları çıktı. Ayrıca 4 farklı İngilizce politikada yalnızca metin analizi denendi. Bu metinler kalıpları düzeltmek için de kullanıldı.
+
+### Bağımsız ölçüm
+
+Henüz yapılmadı. Aracı hazır: geliştirmede hiç kullanılmamış metinler bir klasöre konur, programın cevabına bakmadan elle etiketlenir, sonra kaçırma ve yanlış eşleşme oranları ölçülür.
+
+```
+py -m mercek.olcum hazirla metinler etiketler.csv
+py -m mercek.olcum olc metinler etiketler.csv
+```
 
 ## Test
 

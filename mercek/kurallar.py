@@ -156,8 +156,12 @@ class Yasa:
     ad: str
     kod: str       # eksik unsur bulgusunun kodu
     aktarim: str   # yurt dışına aktarımı düzenleyen bölüm
+    kaynak: str    # maddelerin karşılaştırıldığı resmi metin
+    kontrol: str   # son karşılaştırma tarihi
     unsurlar: tuple
 
 
-YASALAR = {"kvkk": Yasa("KVKK", "MD10", "KVKK md. 9", KVKK),
-           "gdpr": Yasa("GDPR", "GDPR13", "GDPR Bölüm V", GDPR)}
+YASALAR = {"kvkk": Yasa("KVKK", "MD10", "KVKK md. 9",
+                     "https://www.kvkk.gov.tr/Icerik/6649/Personal-Data-Protection-Law", "2026-12-25", KVKK),
+           "gdpr": Yasa("GDPR", "GDPR13", "GDPR Bölüm V",
+                     "https://eur-lex.europa.eu/eli/reg/2016/679/oj", "2026-12-25", GDPR)}
