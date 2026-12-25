@@ -33,6 +33,53 @@ def karsilastir(uygulama: Uygulama, metin: str) -> list[Bulgu]:
     return sorted(bulgular, key=lambda b: -b.onem)
 
 
+@dataclass
+class Satir:
+    """Özet tabloda bir veri türü."""
+    ad: str
+    izin: bool
+    kod: bool | None  # None: kodda aranmıyor
+    beyan: Beyan
+    sonuc: str
+
+
+def ozet(uygulama: Uygulama, metin: str) -> list[Satir]:
+    """İzni istenen veya metinde geçen her veri türü için üç kaynağı yan yana koyar."""
+    kisa_izinler = {i.rsplit(".", 1)[-1] for i in uygulama.izinler}
+    satirlar = []
+    for tur in VERI_TURLERI:
+        izin = not kisa_izinler.isdisjoint(tur.izinler)
+        beyan = _beyan(metin, tur)[0]
+        if not izin and beyan is Beyan.YOK:
+            continue
+        siniflar = API_SINIFLARI.get(tur.ad)
+        kod = None if not siniflar else (
+            any(uygulama.kullananlar.get(s) for s in siniflar)
+            or INTENTLER.get(tur.ad) in uygulama.intentler)
+        if not izin:
+            sonuc = "Uyumlu" if beyan is Beyan.INKAR else "İzin yok"
+        else:
+            sonuc = {Beyan.VAR: "Uyumlu", Beyan.YOK: "Metinde eksik", Beyan.INKAR: "Çelişki"}[beyan]
+        if tur.ad == "Konum" and sonuc == "Uyumlu" and _arka_plan_eksik(kisa_izinler, metin):
+            sonuc = "Kısmen eksik"
+        satirlar.append(Satir(tur.ad, izin, kod, beyan, sonuc))
+    return satirlar
+
+
+def _arka_plan_eksik(kisa_izinler, metin):
+    return "ACCESS_BACKGROUND_LOCATION" in kisa_izinler and not geciyor(metin, r"\barka ?plan")
+
+
+def _beyan(metin, tur):
+    beyan = beyan_bul(metin, tur.kalip)
+    if tur.ozel_nitelikli and beyan[0] is Beyan.YOK:
+        # "Özel nitelikli verilerinizi işlemeyiz" sağlık verisini de kapsar (md. 6).
+        genel = beyan_bul(metin, r"\bözel nitelikli")
+        if genel[0] is Beyan.INKAR:
+            return genel
+    return beyan
+
+
 def bulunan_sdkler(uygulama):
     return [s for s in SDKLER if any(_sinif_var(uygulama.tanimlilar, o) for o in s.on_ek)]
 
@@ -80,12 +127,7 @@ def _veri_turleri(uygulama, metin):
                 for i, n in uygulama.ust_surumler.items()}
     for tur in VERI_TURLERI:
         izinler = [i + sinirlar.get(i, "") for i in tur.izinler if i in kisa_izinler]
-        beyan, cumle = beyan_bul(metin, tur.kalip)
-        if tur.ozel_nitelikli and beyan is Beyan.YOK:
-            # "Özel nitelikli verilerinizi işlemeyiz" sağlık verisini de kapsar (md. 6).
-            genel = beyan_bul(metin, r"\bözel nitelikli")
-            if genel[0] is Beyan.INKAR:
-                beyan, cumle = genel
+        beyan, cumle = _beyan(metin, tur)
         if izinler and beyan is Beyan.INKAR:
             bulgular.append(Bulgu(
                 "CELISKI", Onem.YUKSEK, f"{tur.ad}: metin inkâr ediyor, uygulama izin istiyor",
@@ -102,8 +144,7 @@ def _veri_turleri(uygulama, metin):
                 "FAZLA_BEYAN", Onem.BILGI, f"{tur.ad}: metinde var, uygulama izni istemiyor",
                 f"Metin: “{cumle}”",
                 "Metin başka bir ürünü kapsıyor veya güncel değil olabilir."))
-    if ("ACCESS_BACKGROUND_LOCATION" in kisa_izinler
-            and not geciyor(metin, r"\barka ?plan")):
+    if _arka_plan_eksik(kisa_izinler, metin):
         bulgular.append(Bulgu(
             "ARKA_PLAN", Onem.YUKSEK, "Arka planda konum erişimi açıklanmamış",
             "İzin: ACCESS_BACKGROUND_LOCATION",

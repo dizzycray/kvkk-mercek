@@ -7,7 +7,7 @@ from pathlib import Path
 
 from mercek import apk, axml, kod, rapor
 from mercek.__main__ import main
-from mercek.analiz import bulunan_sdkler, karsilastir
+from mercek.analiz import bulunan_sdkler, karsilastir, ozet
 from mercek.kurallar import VERI_TURLERI
 from mercek.metin import Beyan, beyan_bul, html_metni
 
@@ -116,6 +116,15 @@ class ApkTesti(unittest.TestCase):
         kanit = " ".join(b.kanit for b in karsilastir(uygulama, ""))
         self.assertIn("API 32 ve altı", kanit)
         self.assertIn("kendi uygulamasını açarak", kanit)
+
+    def test_ozet_tablo(self):
+        tablo = {s.ad: (s.kod, s.sonuc) for s in ozet(self.uygulama, self.metin)}
+        self.assertEqual(tablo, {
+            "Konum": (False, "Kısmen eksik"), "Rehber": (True, "Çelişki"), "Kamera": (False, "Uyumlu"),
+            "Mikrofon": (False, "Metinde eksik"), "Takvim": (False, "İzin yok")})
+
+    def test_ozet_dogru_inkar_uyumludur(self):
+        self.assertEqual(ozet(apk.Uygulama("a.b"), "Konumunuzu toplamıyoruz.")[0].sonuc, "Uyumlu")
 
     def test_kullanan_sinif(self):
         self.assertEqual(self.uygulama.kullananlar,

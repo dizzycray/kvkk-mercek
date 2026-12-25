@@ -14,7 +14,8 @@ class VeriTuru:
 
 
 # Veriye erişmek için kullanılan Android sınıfları. Android'in kendi sınıf adları
-# karıştırılamadığı için DEX içinde açıkça görünürler.
+# karıştırılamadığı için DEX içinde açıkça görünürler. Sağlık verisi listede yok:
+# SensorManager ekran döndürme gibi sıradan işlerde de kullanılır, kanıt sayılmaz.
 API_SINIFLARI = {
     "Konum": ("android/location/LocationManager", "com/google/android/gms/location",),
     "Rehber": ("android/provider/ContactsContract",),
@@ -24,7 +25,6 @@ API_SINIFLARI = {
     "Arama kaydı": ("android/provider/CallLog",),
     "Takvim": ("android/provider/CalendarContract",),
     "Fotoğraf ve medya": ("android/provider/MediaStore",),
-    "Sağlık ve hareket": ("android/hardware/SensorManager",),
     "Cihaz ve reklam kimliği": ("com/google/android/gms/ads/identifier", "android/telephony/TelephonyManager",),
 }
 

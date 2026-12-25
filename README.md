@@ -39,7 +39,7 @@ py -m mercek ornek/ornek.apk ornek/aydinlatma.txt --html rapor.html
 2. `apk.py` izinleri ve DEX dosyalarındaki sınıf adlarını çıkarır. APK, XAPK, APKS ve APKM okur.
 3. `metin.py` Türkçe metinde beyanı, inkârı ve koşullu ifadeyi ayırır ("işlemekteyiz" / "işlememekteyiz" / "rızanız olmadan işlemeyiz").
 4. `kod.py` DEX bayt kodunu okuyup hassas Android sınıflarını kimin kullandığını bulur: uygulamanın kendisi mi, bir kütüphane mi?
-5. `analiz.py` hepsini karşılaştırır, `rapor.py` sonucu yazar.
+5. `analiz.py` hepsini karşılaştırır ve her veri türü için izin, kod ve metni yan yana koyan özet tabloyu üretir, `rapor.py` sonucu yazar.
 
 Veri türleri ve SDK listesi `kurallar.py` içindedir.
 

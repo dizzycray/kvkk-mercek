@@ -45,6 +45,7 @@ class Pencere(tk.Tk):
         for ad, renk in RENKLER.items():
             self.cikti.tag_configure(ad, foreground=renk, font=("Segoe UI", 9, "bold"))
         self.cikti.tag_configure("baslik", font=("Segoe UI", 12, "bold"))
+        self.cikti.tag_configure("tablo", font=("Consolas", 10), wrap="none")
         self.cikti.tag_configure("soluk", foreground="#56636a")
         self._yaz([("Bir uygulama ve aydınlatma metni seçip Karşılaştır'a basın.", "soluk")])
 
@@ -76,8 +77,9 @@ class Pencere(tk.Tk):
             self.kaydet_dugmesi.configure(state="disabled")
             self._yaz([(f"Dosya okunamadı: {hata}", "YUKSEK")])
             return
-        uygulama, bulgular = self.sonuc
-        parcalar = [(f"{uygulama.paket}\n", "baslik"), (f"{len(bulgular)} bulgu\n\n", "soluk")]
+        uygulama, bulgular, tablo = self.sonuc
+        parcalar = [(f"{uygulama.paket}\n", "baslik"), (f"{len(bulgular)} bulgu\n\n", "soluk"),
+                    (rapor.tablo_metni(tablo) + "\n\n", "tablo")]
         for b in bulgular:
             parcalar += [(f"{b.onem.etiket}\n", b.onem.name), (f"{b.baslik}\n", "baslik"),
                          (f"{b.kanit}\nÖneri: {b.oneri}\n\n", "")]
