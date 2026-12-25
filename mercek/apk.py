@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 
 from . import axml
 from .kod import Dex, DexHatasi
-from .kurallar import API_SINIFLARI
+from .kurallar import API_SINIFLARI, INTENTLER
 
 # Kötü niyetli bir APK açılınca belleği doldurmasın (zip bombası).
 EN_BUYUK_DOSYA = 64 * 1024 * 1024
@@ -26,6 +26,9 @@ class Uygulama:
     paket: str
     izinler: set = field(default_factory=set)
     siniflar: set = field(default_factory=set)  # com/ornek/Sinif biçiminde
+    tanimlilar: set = field(default_factory=set)  # kodu pakette bulunan sınıflar
+    ust_surumler: dict = field(default_factory=dict)  # izin -> istendiği son Android API düzeyi
+    intentler: set = field(default_factory=set)
     kullananlar: dict = field(default_factory=dict)  # hassas sınıf -> onu kullanan sınıflar
 
     def ekle(self, kullananlar):
@@ -52,7 +55,10 @@ def _tek_apk(arsiv):
     uygulama = _manifest(axml.coz(_dosya(arsiv, "AndroidManifest.xml")))
     for ad in arsiv.namelist():
         if DEX_ADI.fullmatch(ad):
-            dex = Dex(_dosya(arsiv, ad))
+            veri = _dosya(arsiv, ad)
+            dex = Dex(veri)
+            uygulama.tanimlilar |= dex.tanimlananlar()
+            uygulama.intentler |= {i for i in INTENTLER.values() if i.encode() in veri}
             uygulama.siniflar |= dex.siniflar()
             uygulama.ekle(dex.kullananlar(ARANANLAR))
     return uygulama
@@ -72,6 +78,9 @@ def _parcali(arsiv, adlar):
             raise ApkHatasi("Pakette birden fazla farklı uygulama var")
         toplam.izinler |= parca.izinler
         toplam.siniflar |= parca.siniflar
+        toplam.tanimlilar |= parca.tanimlilar
+        toplam.intentler |= parca.intentler
+        toplam.ust_surumler.update(parca.ust_surumler)
         toplam.ekle(parca.kullananlar)
     return toplam
 
@@ -92,6 +101,8 @@ def _manifest(etiketler):
             uygulama.paket = str(etiket.oznitelikler.get("package", "?"))
         elif etiket.ad in ("uses-permission", "uses-permission-sdk-23"):
             uygulama.izinler.add(str(ad))
+            if "maxSdkVersion" in etiket.oznitelikler:
+                uygulama.ust_surumler[str(ad)] = etiket.oznitelikler["maxSdkVersion"]
         elif etiket.ad in ("activity", "service", "receiver", "provider"):
             uygulama.siniflar.add(str(ad).replace(".", "/"))
     return uygulama

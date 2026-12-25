@@ -70,6 +70,18 @@ class Dex:
         """Kodda adı geçen sınıflar (com/ornek/Sinif biçiminde)."""
         return {t[1:-1] for t in self.turler if t.startswith("L")}
 
+    def tanimlananlar(self) -> set:
+        """Kodu bu DEX'in içinde bulunan sınıflar.
+
+        Bir SDK'nın adı, SDK pakette olmadan da geçebilir: izin yönetimi
+        kütüphaneleri pek çok SDK'nın sınıfına isteğe bağlı olarak başvurur.
+        """
+        try:
+            return {self.turler[struct.unpack_from("<I", self.veri, self.sinif_ofs + i * 32)[0]][1:-1]
+                    for i in range(self.sinif_adet)}
+        except (struct.error, IndexError) as hata:
+            raise DexHatasi(f"Bozuk DEX: {hata}") from hata
+
     def kullananlar(self, on_ekler) -> dict:
         """{aranan sınıf ön eki: onu kullanan sınıfların kümesi}"""
         try:

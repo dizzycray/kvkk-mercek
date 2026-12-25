@@ -32,7 +32,7 @@ API_SINIFLARI = {
 @dataclass(frozen=True)
 class Sdk:
     ad: str
-    on_ek: str      # DEX içindeki sınıf ön eki
+    on_ek: tuple    # DEX içindeki sınıf ön ekleri; biri yeterli
     kalip: str      # aydınlatma metninde nasıl anılır
 
 
@@ -61,24 +61,32 @@ VERI_TURLERI = (
     VeriTuru("Yüklü uygulamalar", ("QUERY_ALL_PACKAGES",), r"\b(?:yüklü|kurulu|yüklediğiniz) uygulama\w*"),
 )
 
+# Veriyi doğrudan okumadan, başka bir uygulama üzerinden alma yolları.
+INTENTLER = {"Kamera": "android.media.action.IMAGE_CAPTURE"}
+
 # Ön ek SDK'nın kendisine özgü olmalı: com/facebook altında takip yapmayan arayüz
 # kütüphaneleri (Litho, Yoga, Shimmer) de var.
 SDKLER = (
-    Sdk("Google Firebase Analytics", "com/google/firebase/analytics", r"\bfirebase|\bgoogle analytics"),
-    Sdk("Firebase Crashlytics", "com/google/firebase/crashlytics", r"\bfirebase|\bcrashlytics"),
-    Sdk("Google AdMob", "com/google/android/gms/ads/MobileAds", r"\badmob|\bgoogle ads"),
-    Sdk("Meta (Facebook) SDK", "com/facebook/FacebookSdk", r"\bfacebook|\bmeta platforms"),
-    Sdk("AppsFlyer", "com/appsflyer", r"\bappsflyer"),
-    Sdk("Adjust", "com/adjust/sdk", r"\badjust\b"),
-    Sdk("OneSignal", "com/onesignal", r"\bonesignal"),
-    Sdk("Mixpanel", "com/mixpanel", r"\bmixpanel"),
-    Sdk("Amplitude", "com/amplitude", r"\bamplitude"),
-    Sdk("AppLovin", "com/applovin", r"\bapplovin"),
-    Sdk("Unity Ads", "com/unity3d/ads", r"\bunity ads"),
-    Sdk("Huawei Analytics", "com/huawei/hms/analytics", r"\bhuawei"),
-    Sdk("Yandex AppMetrica", "io/appmetrica", r"\bappmetrica|\byandex"),
-    Sdk("Insider", "com/useinsider", r"\binsider\b"),
-    Sdk("Netmera", "com/netmera", r"\bnetmera"),
+    Sdk("Google Firebase Analytics", ("com/google/firebase/analytics",), r"\bfirebase|\bgoogle analytics"),
+    Sdk("Firebase Crashlytics", ("com/google/firebase/crashlytics",), r"\bfirebase|\bcrashlytics"),
+    Sdk("Google AdMob", ("com/google/android/gms/ads/MobileAds",), r"\badmob|\bgoogle ads"),
+    Sdk("Meta (Facebook) SDK", ("com/facebook/FacebookSdk", "com/facebook/FacebookActivity"), r"\bfacebook|\bmeta platforms"),
+    Sdk("AppsFlyer", ("com/appsflyer",), r"\bappsflyer"),
+    Sdk("Adjust", ("com/adjust/sdk",), r"\badjust\b"),
+    Sdk("OneSignal", ("com/onesignal",), r"\bonesignal"),
+    Sdk("Mixpanel", ("com/mixpanel",), r"\bmixpanel"),
+    Sdk("Amplitude", ("com/amplitude",), r"\bamplitude"),
+    Sdk("AppLovin", ("com/applovin",), r"\bapplovin"),
+    Sdk("Unity Ads", ("com/unity3d/ads",), r"\bunity ads"),
+    Sdk("Huawei Analytics", ("com/huawei/hms/analytics",), r"\bhuawei"),
+    Sdk("Yandex AppMetrica", ("io/appmetrica",), r"\bappmetrica|\byandex"),
+    Sdk("Insider", ("com/useinsider",), r"\binsider\b"),
+    Sdk("Braze", ("com/braze",), r"\bbraze"),
+    Sdk("Sentry", ("io/sentry",), r"\bsentry"),
+    Sdk("Incognia", ("com/incognia",), r"\bincognia"),
+    Sdk("HUMAN (PerimeterX)", ("com/perimeterx",), r"\bperimeterx|\bhuman security"),
+    Sdk("Shake", ("com/shakebugs/shake",), r"\bshake\b"),
+    Sdk("Netmera", ("com/netmera",), r"\bnetmera"),
 )
 
 # KVKK md. 10 uyarınca aydınlatmada bulunması gereken unsurlar.

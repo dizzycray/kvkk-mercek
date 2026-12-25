@@ -60,6 +60,8 @@ Android emülatöründe ön yüklü gelen 12 gerçek uygulama (8–204 MB) kulla
 - **Süre:** Uygulama başına 0,1–5,2 saniye.
 - **Metin karşılaştırması:** İlk denemede izin ve SDK uyarılarının 13'ünden 9'u yanlış alarmdı. Nedenleri düzeltildi ve teste eklendi, 4 uyarı kaldı. Aynı uygulamalar kuralları düzeltmek için de kullanıldığından bu bağımsız bir doğruluk ölçümü değildir.
 
+Ayrıca mağazada yayımlanan, 5 parçalı bir uygulama kendi Türkçe aydınlatma metniyle karşılaştırıldı. İlk sonuçtaki 6 SDK uyarısından 3'ü yanlıştı: SDK'lar pakette yoktu, izin yönetimi kütüphanesi yalnızca adlarına başvuruyordu. Araç artık SDK'nın kodunu pakette arıyor.
+
 ## Test
 
 ```

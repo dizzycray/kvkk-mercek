@@ -7,7 +7,7 @@ from pathlib import Path
 
 from mercek import apk, axml, kod, rapor
 from mercek.__main__ import main
-from mercek.analiz import Onem, karsilastir
+from mercek.analiz import bulunan_sdkler, karsilastir
 from mercek.kurallar import VERI_TURLERI
 from mercek.metin import Beyan, beyan_bul, html_metni
 
@@ -101,9 +101,21 @@ class ApkTesti(unittest.TestCase):
         self.assertIn("rastlanmadı", kanit["BEYANSIZ"])
 
     def test_arayuz_kutuphanesi_sdk_sayilmaz(self):
-        uygulama = apk.Uygulama("a.b", siniflar={
+        uygulama = apk.Uygulama("a.b", tanimlilar={
             "com/facebook/litho/LithoView", "com/google/android/gms/ads/identifier/AdvertisingIdClient"})
         self.assertNotIn("SDK", [b.kod for b in karsilastir(uygulama, "")])
+
+    def test_yalnizca_adi_gecen_sdk_sayilmaz(self):
+        self.assertEqual(bulunan_sdkler(apk.Uygulama("a.b", siniflar={"com/appsflyer/AppsFlyerLib"})), [])
+        self.assertEqual(len(bulunan_sdkler(self.uygulama)), 2)
+
+    def test_eski_surumle_sinirli_izin_ve_intent(self):
+        uygulama = apk.Uygulama("a.b", {"x.READ_EXTERNAL_STORAGE", "x.CAMERA"},
+                                ust_surumler={"x.READ_EXTERNAL_STORAGE": 32},
+                                intentler={"android.media.action.IMAGE_CAPTURE"})
+        kanit = " ".join(b.kanit for b in karsilastir(uygulama, ""))
+        self.assertIn("API 32 ve altı", kanit)
+        self.assertIn("kendi uygulamasını açarak", kanit)
 
     def test_kullanan_sinif(self):
         self.assertEqual(self.uygulama.kullananlar,

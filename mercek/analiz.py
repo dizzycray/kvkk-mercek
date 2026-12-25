@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from enum import IntEnum
 
 from .apk import Uygulama
-from .kurallar import API_SINIFLARI, SDKLER, VERI_TURLERI, ZORUNLU_UNSURLAR
+from .kurallar import API_SINIFLARI, INTENTLER, SDKLER, VERI_TURLERI, ZORUNLU_UNSURLAR
 from .metin import Beyan, beyan_bul, geciyor
 
 
@@ -34,17 +34,17 @@ def karsilastir(uygulama: Uygulama, metin: str) -> list[Bulgu]:
 
 
 def bulunan_sdkler(uygulama):
-    return [s for s in SDKLER if _sinif_var(uygulama, s.on_ek)]
+    return [s for s in SDKLER if any(_sinif_var(uygulama.tanimlilar, o) for o in s.on_ek)]
 
 
-def _sinif_var(uygulama, on_ek):
-    return any(c == on_ek or c.startswith((on_ek + "/", on_ek + "$")) for c in uygulama.siniflar)
+def _sinif_var(siniflar, on_ek):
+    return any(c == on_ek or c.startswith((on_ek + "/", on_ek + "$")) for c in siniflar)
 
 
 def _sahip(uygulama, sinif):
     """Sınıfı uygulamanın kendi kodu, bilinen SDK veya kütüphane olarak adlandırır."""
     for sdk in SDKLER:
-        if sinif.startswith(sdk.on_ek + "/"):
+        if sinif.startswith(tuple(o + "/" for o in sdk.on_ek)):
             return sdk.ad
     parcalar = sinif.split("/")[:-1]
     if parcalar[:2] == uygulama.paket.split(".")[:2]:
@@ -66,7 +66,9 @@ def _kod_izi(uygulama, tur):
             sahipler.items(), key=lambda x: (x[0] != "uygulamanın kendi kodu", -x[1], x[0]))]
         fazla = f" ve {len(ilkler) - 3} kaynak daha" if len(ilkler) > 3 else ""
         return f" Kodda kullanan: {', '.join(ilkler[:3])}{fazla}."
-    if any(_sinif_var(uygulama, s) for s in siniflar):
+    if INTENTLER.get(tur.ad) in uygulama.intentler:
+        return " Veriyi doğrudan değil, telefonun kendi uygulamasını açarak alıyor görünüyor."
+    if any(_sinif_var(uygulama.siniflar, s) for s in siniflar):
         return " İlgili sınıfın adı geçiyor ama kullanan kod bulunamadı."
     return " Kodda ilgili sınıflara rastlanmadı; izin kullanılmıyor olabilir."
 
@@ -74,8 +76,10 @@ def _kod_izi(uygulama, tur):
 def _veri_turleri(uygulama, metin):
     bulgular = []
     kisa_izinler = {i.rsplit(".", 1)[-1] for i in uygulama.izinler}
+    sinirlar = {i.rsplit(".", 1)[-1]: f" (yalnızca API {n} ve altı)"
+                for i, n in uygulama.ust_surumler.items()}
     for tur in VERI_TURLERI:
-        izinler = [i for i in tur.izinler if i in kisa_izinler]
+        izinler = [i + sinirlar.get(i, "") for i in tur.izinler if i in kisa_izinler]
         beyan, cumle = beyan_bul(metin, tur.kalip)
         if tur.ozel_nitelikli and beyan is Beyan.YOK:
             # "Özel nitelikli verilerinizi işlemeyiz" sağlık verisini de kapsar (md. 6).
@@ -112,7 +116,7 @@ def _sdkler(uygulama, metin):
     aktarim_var = geciyor(metin, r"\baktar[ıim]|\büçüncü (?:kişi|taraf)")
     return [Bulgu(
         "SDK", Onem.DUSUK if aktarim_var else Onem.ORTA, f"{sdk.ad} metinde anılmıyor",
-        f"Uygulamada {sdk.on_ek.replace('/', '.')} sınıfları var",
+        f"Uygulamada {next(o for o in sdk.on_ek if _sinif_var(uygulama.tanimlilar, o)).replace('/', '.')} sınıfları var",
         "Hangi verinin gittiğini ve yurt dışına aktarım olup olmadığını (md. 9) kontrol edin.")
         for sdk in bulunan_sdkler(uygulama) if not geciyor(metin, sdk.kalip)]
 
